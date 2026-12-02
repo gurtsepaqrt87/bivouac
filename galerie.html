@@ -1,6 +1,104 @@
 <!doctype html>
 <html lang="fr">
-<!-- VERSION v5.25.6 : chercher "v5.25" (Ctrl+U, Ctrl+F).
+<!-- VERSION v5.25.17 : chercher "v5.25" (Ctrl+U, Ctrl+F).
+     v5.25.17 = ZOOM PAR DEFAUT "RUES" (smartphone ET laptop) : la
+     carte s'ouvre au niveau 15 (constante ZOOM_DEFAUT) pour percevoir
+     les rues des villes ; avant : cadrage global + 7 niveaux (souvent
+     13-14). Jamais en dessous de l'ancien calcul (voyage tres court :
+     on garde le plus eleve), plafond ZMAX = 16. MODE DIRECT/LIVE : a
+     l'entree dans le direct la carte passe au moins au niveau
+     ZOOM_DEFAUT (un zoom plus fort deja choisi est conserve) en se
+     centrant sur le cycliste. Pour ajuster : changer ZOOM_DEFAUT
+     (15 = rues ; 16 = noms de rues/batiments, zoom maximum).
+     v5.25.16 = BOOT PLUS RAPIDE ET PLUS ROBUSTE : (1) la 1re PHOTO
+     s'affiche des que photos.geojson + videos.geojson sont arrives
+     (en parallele) - trace.geojson, profil.json et photos.csv ne la
+     bloquent plus (ils completent ensuite carte, km, alti et
+     commentaires) ; (2) TIMEOUTS (AbortController) sur toutes les
+     requetes de demarrage et sur pollLive (8 s) : plus de galerie
+     blanche si une requete pend ; message clair "delai depasse" ;
+     (3) CACHE : cache:"no-cache" (revalidation ETag -> 304) au lieu
+     de ?v=Date.now() pour les fichiers du voyage : meme fraicheur,
+     mais plus de retelechargement des fichiers inchanges
+     (pollLive garde le cache-busting : donnees live) ; (4) vue
+     initiale directement sur la derniere photo : plus de rendu
+     intermediaire (tuiles de carte inutiles) ; pollLive n'est lance
+     qu'apres ce cadrage ; (5) pollLive : garde "deja en cours" (plus
+     d'empilement de requetes) et un timeout ne reinitialise plus
+     l'etat live ; (6) videos.geojson en parallele de photos.geojson ;
+     profil.json du boot REUTILISE par le panneau alti (1 seul
+     telechargement) ; commentaires du CSV appliques meme s'ils
+     arrivent avant les medias.
+     v5.25.15 = DEMANDE ALTI LAPTOP : (1) cotes d'altitude de l'axe
+     des ordonnees +20 % (11 -> 13,2 px), alignees a DROITE contre le
+     graphe (cotes a 4 chiffres sans debordement) ; (2) heures et
+     dates TOUJOURS EN BAS au niveau de l'axe des abscisses (avant :
+     placement dynamique haut/bas selon la courbe) ; (3) heures et
+     dates a la MEME taille que les cotes d'altitude (13,2 px, avant
+     9 px), anti-collision elargie (46 px). Smartphone : inchange
+     (v5.25.14).
+     v5.25.14 = DEMANDE ALTI SMARTPHONE : DATES jj/mm AGRANDIES - tant
+     que moins de 7 journees sont selectionnees dans l'alti (1 a 6),
+     la date jj/mm (bas-centre de chaque profil : 1-2 journees au-
+     dessus de l'echelle des heures, 3 a 6 journees seule sur l'axe
+     des abscisses) passe de 9 px a 11 px = MEME taille que les cotes
+     d'altitude de l'axe des ordonnees (xxx m). A partir de 7
+     journees : 9 px comme avant (place limitee). Anti-collision
+     elargie (38 px) et micro-repere decale pour la grande police.
+     Laptop, heures, badges et curseurs : inchanges.
+     v5.25.13 = DEMANDE 23/11 : DERNIERE POSITION CONNUE SUR LA CARTE -
+     en mode CLASSIQUE (pas en direct/live), une pastille RONDE GRISE
+     (exactement le meme curseur que le live en PAUSE : .mklive.pause,
+     sans pulsation) marque TOUJOURS la derniere position enregistree :
+     dernier point du parcours GPX le PLUS RECENT du cumul
+     (trace.geojson = date la plus elevee des journees tracees).
+     Presente y compris les journées sans itinérance (les pointeurs
+     photos ne bougent pas d'un pixel : marqueur supplementaire,
+     sous le marqueur live si le direct est actif). Info-bulle =
+     "Derniere position connue - JJ/MM/AAAA". Recalcule a chaque
+     render (positions relatives a la fenetre visible, meme parade
+     SVG que les traces).
+     v5.25.12 = DEMANDE 23/11 : TRACE LIVE COLORIE PAR VITESSE - sur
+     la carte (mode direct, smartphone ET laptop), chaque portion du
+     parcours GPX live prend la couleur de la vitesse calculee sur
+     cette portion (distance haversine entre points consecutifs /
+     delta t des times GPSLogger ; repli 60 s si times incomplets) :
+     du plus lent au plus rapide : BLEU < 8 km/h, VERT 8-15, JAUNE
+     15-25, ORANGE 25-35, ROUGE >= 35. Le tracé devient CONTINU (fin
+     du pointille rouge/vert v5.24.6 qui n apportait pas la vitesse)
+     : segments groupes en runs de meme couleur, un polyline par run.
+     Alti et marqueurs : inchanges.
+     v5.25.11 = DEMANDE 23/11 : MODE DIRECT SMARTPHONE EN 3 FENETRES -
+     (1) fenetre GALERIE 25% de l'ecran EN HAUT : le cycliste anime y
+     reste visible et la barre du haut y est FIXE (et non temporaire) :
+     selecteur de dates, km du jour, bouton alti et permutation
+     simple/multi fenetres toujours affiches et cliquables ;
+     (2) fenetre CARTE 50% au milieu : trace live + cycliste ;
+     (3) fenetre ALTI 25% EN BAS. Remplace le suivi v5.22.1 qui
+     masquait la photo (2F carte+alti). La sortie du mode direct
+     (tap 📡) revient a la 2F classique, inchangee. Laptop : rien.
+     v5.25.10 = DEMANDE 15/11 : PLUS D'ACCUEIL AUTOMATIQUE AU BOOT -
+     (1) la galerie s'ouvre DIRECTEMENT sur la journee la plus recente
+     (photo + carte centree + alti de la journee) - les branches boot
+     smartphone et laptop ne font plus le panorama ni showHomePage ;
+     (2) NOUVEAU BOUTON #btHome "🏠 Accueil" EN BAS A DROITE de la
+     fenetre carte (hors barre uMap) : TRES VISIBLE et CLIGNOTANT
+     pendant les 10 premieres secondes (fond jaune vif, halo rouge,
+     gros clignotement 0.8 s), puis INVISIBLE ;
+     (3) un appui sur #btHome ouvre la page d'accueil EXACTEMENT comme
+     le boot le faisait (ouvreAccueil : showHomePage + toutes dates
+     cochees + fitAllDays + drawProfil) - temporisation 12 s, 1er tap
+     fige, 2e tap quitte, player km v5.25.9 : INCHANGES.
+     v5.25.9 = DEMANDE 13/11 : KILOMETRAGE DYNAMIQUE A L ACCUEIL - un
+     afficheur "#homePlayKm" (span, juste a droite du bouton play)
+     montre la distance PARCOURUE par le curseur pendant la lecture :
+     - evolue a chaque tick (200 ms) avec homePlayDist (metres) ;
+     - PAUSE : garde la valeur atteinte (rien a faire, le span
+       n est plus mis a jour) ;
+     - bouclage (fin du parcours -> reprise au debut) : homePlayDist
+       revient a 0, l afficheur repart de zero ;
+     - QUITTER l accueil (dismissHome) : remis a "0,0 km".
+     Format : "12,4 km" (1 decimale, virgule francaise).
      v5.25.8 = RETOUR 10/11 : JOURNEE SANS TRACE (screenshots
      Navigateur ajoutes sans activite GPS) : (1) photoEpoch lit aussi
      les noms Screenshot_YYYYMMDD-HHMMSS (avant : null -> glisse des
@@ -690,6 +788,27 @@
   #homePlayBtn{display:inline-flex;align-items:center;justify-content:center;width:46px;height:34px;margin-left:12px;border-radius:9px;border:2px solid #b35300;background:#ff7a00;color:#fff;font-size:15px;cursor:pointer;vertical-align:middle}
   #homePlayBtn:hover{background:#ffa040}
   #homePlayBtn.on{background:#2d6a4f;border-color:#40916c}
+  /* v5.25.9 : afficheur kilometrage a droite du bouton play */
+  #homePlayKm{display:inline-block;margin-left:10px;padding:4px 10px;
+    border-radius:9px;background:#1a1a2e;border:1px solid #b35300;
+    color:#ffd60a;font-weight:bold;font-size:14px;vertical-align:middle;
+    min-width:74px;text-align:center;font-variant-numeric:tabular-nums}
+  /* v5.25.10 (rev 2) : bouton ACCUEIL - EN BAS A DROITE de la fenetre
+     carte VISIBLE (au-dessus du panneau alti quand il est ouvert) :
+     z-index 1003 (> #profil 1002, qui le recouvrait - retour 15/11 :
+     bouton invisible en 3F tant que l'alti n'etait pas fermee) et
+     bottom calcule par showBtHome() = hauteur alti + 14 px. GRAND et
+     TRES VOYANT : fond jaune vif, texte noir, bordure blanche + halo
+     rouge, gros clignotement. Invisible par defaut, montre 10 s. */
+  #btHome{display:none;position:absolute;right:12px;bottom:14px;
+    z-index:1003;padding:12px 20px;border-radius:10px;border:2px
+    solid #fff;background:#ffd60a;color:#111;font-weight:bold;
+    font-size:14px;cursor:pointer;
+    box-shadow:0 0 0 4px #ff3b30, 0 4px 14px rgba(0,0,0,.55);
+    animation:clignote .8s infinite}
+  #btHome:hover{background:#ffe45c}
+  @keyframes clignote{0%,100%{opacity:1;transform:scale(1)}
+    50%{opacity:.3;transform:scale(.96)}}
   /* v5.25.4 : ligne "figer/quitter" du guide en VERT CLAIR (retour
      03/11 - le jaune etait peu visible). Les autres libelles
      restent jaunes. */
@@ -698,6 +817,12 @@
   #homeP .guide b.gAccueil{color:#ffd60a}
   #homeP svg{height:86px;max-width:220px}
   #homeP.frozen{outline:3px solid #ffd60a;outline-offset:-3px}   /* fige */
+  /* v5.25.10 rev 3 : bouton QUITTER en haut a droite de la page */
+  #homeQuit{position:absolute;top:10px;right:10px;z-index:1710;
+    padding:10px 16px;border-radius:10px;border:2px solid #fff;
+    background:#ff3b30;color:#fff;font-weight:bold;font-size:15px;
+    cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+  #homeQuit:hover{background:#ff6b60}
   /* v5.24.42 : pastille CADENCE de lecture (retour 1/2/3 taps) */
   #autoToast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
     z-index:400;background:#1c2230;color:#ffd60a;font-weight:700;font-size:16px;
@@ -909,7 +1034,8 @@
     #profil.on #prChips.show{opacity:1;pointer-events:auto}
     /* bouton FERMER l'alti (en haut a droite de l'alti) */
     #prClose{display:none}
-    #wrap.p3 #prClose{display:flex;position:absolute;top:6px;right:8px;z-index:1600;width:36px;height:36px;border-radius:10px;border:2px solid #b35300;background:#ff7a00;color:#fff;font-size:17px;font-weight:700;align-items:center;justify-content:center;cursor:pointer}
+    /* Ancien code #wrap.p3 #prClose{display:flex;position:absolute;top:6px;right:8px;z-index:1600;width:36px;height:36px;border-radius:10px;border:2px solid #b35300;background:#ff7a00;color:#fff;font-size:17px;font-weight:700;align-items:center;justify-content:center;cursor:pointer} */
+    #wrap.p3 #prClose{display:flex;position:absolute;top:5px;right:5px;z-index:1600;width:30px;height:30px;border-radius:8px;border:2px solid #b35300;background:#ff7a00;color:#fff;font-size:15px;font-weight:700;align-items:center;justify-content:center;cursor:pointer}
     #wrap.p3 #profil{height:40%}
     /* v5.18.1 : marqueurs REDUITS sur smartphone en 2F et 1F (pin 22px
        -> ~16px visuel) : plus discrets sur petit ecran, la carte
@@ -924,12 +1050,20 @@
        plus specifiques gagnent sur celles du 2F/1F ci-dessus. */
     #wrap.p3 .mk .icon{transform:scale(.67)}
     #wrap.p3 .mk.sel .icon{transform:scale(1.1)}
-    /* v5.22.1 : MODE DIRECT mobile = vraie 2F CARTE+ALTI : la fenetre
-       photo est masquee (le cycliste y est visible seulement depuis
-       la vue classique, tap 📡 pour y revenir) et l'alti gagne la
-       place (45%). */
-    #wrap.p3.direct #side{display:none}
-    #wrap.p3.direct #profil{height:45%}
+    /* v5.25.14 : MODE DIRECT mobile = 3 FENETRES : galerie 15% EN HAUT
+       (reduction ~40%) avec le cycliste anime ET la barre du haut
+       FIXE (fin de la barre flottante temporaire en direct) : le
+       selecteur de dates, le km du jour, le bouton alti et la
+       permutation simple/multi fenetres sont AFFICHES EN PERMANENCE
+       et cliquables ; galerie 15%, carte agrandie, alti 35% (hauteur
+       classique). Remplace la v5.22.1 (photo masquee = 2F carte+alti).
+       Le SVG du cycliste est borne en hauteur pour tenir dans le
+       quart sans deborder sous la barre du haut. */
+    #wrap.p3.direct #side{display:flex;flex:0 0 15%;--side-w:15%}
+    #wrap.p3.direct #side .sh{position:static;opacity:1;pointer-events:auto;background:#11151d;border-bottom:1px solid #39445c}
+    #wrap.p3.direct #shHandle{display:none !important}
+    #wrap.p3.direct #profil{height:20%}
+    #wrap.p3.direct #cyc svg{width:auto;height:min(90%,150px)}
     /* styles communs des poignees ⌄ (barre du haut, puces alti) */
     #shHandle,#prHandle{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:1501;height:26px;padding:0 14px;border-radius:0 0 10px 10px;border:1px solid #b35300;border-top:none;background:#ff7a00cc;color:#fff;font-size:14px;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(3px)}
     /* l'URL/nom de fichier n'apporte rien sur mobile : date deja dans
@@ -948,6 +1082,77 @@
        alti plein ecran) ET en 2F (bas de panneau carte -> alti) */
     #hdAlti{display:flex;flex:0 0 40px;height:40px;font-size:17px;align-items:center;justify-content:center;background:#1c2230}
     #hdAlti.on{background:#1f77e5}
+/* =========================================================
+   v5.25.17 — DIRECT SMARTPHONE
+   Galerie cycliste : 30% écran
+   Carte            : espace restant
+   Alti             : 20% écran maximum
+   ========================================================= */
+
+@media (orientation: portrait) and (max-width: 820px) {
+
+  /* Conteneur général Direct */
+  #wrap.p3.direct {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Galerie cycliste : 30% écran */
+  #wrap.p3.direct #side {
+    flex: 0 0 30dvh;
+    height: 30dvh;
+    min-height: 0;
+    max-height: 30dvh;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  /* Animation cycliste */
+  #wrap.p3.direct #media {
+    flex: 1 1 0;
+    min-height: 0;
+    height: 0;
+  }
+
+  /* Carte : récupère l'espace restant */
+  #wrap.p3.direct #mapwrap {
+    flex: 1 1 0;
+    min-height: 0;
+    height: 0;
+    overflow: hidden;
+  }
+
+  /* Profil altitude : 18% écran maximum */
+  #wrap.p3.direct #profil {
+    height: 18dvh !important;
+    max-height: 18dvh !important;
+    min-height: 0;
+    box-sizing: border-box;
+  }
+}
+
+/* Compatibilité anciens navigateurs */
+@supports not (height: 100dvh) {
+  @media (orientation: portrait) and (max-width: 820px) {
+    #wrap.p3.direct {
+      height: 100vh;
+    }
+
+    #wrap.p3.direct #side {
+      flex-basis: 30vh;
+      height: 30vh;
+      max-height: 30vh;
+    }
+
+    #wrap.p3.direct #profil {
+      height: 20vh !important;
+      max-height: 20vh !important;
+    }
+  }
+}
     /* v5.13.2 : en mode 2 FENETRES (non .single), le bouton carte (hdFlip)
        est INUTILE - showmap n'agit qu'en monofenetre (bug constate : il
        ne faisait RIEN en 2 fenetres) : on le MASQUE. Il revient en
@@ -1040,6 +1245,7 @@
     <div id="bar">
       <a id="btMap" href="https://umap.openstreetmap.fr/fr/map/cyclo_1463865" target="_blank" title="Ouvrir la carte uMap">🗺 Carte uMap</a>
     </div>
+    <button id="btHome" type="button" title="Page d'accueil : panorama du voyage">🏠&nbsp; Accueil</button>
     <button id="btLive" title="Mode direct : alti live + cycliste">📡 Direct</button>
   </div>
 </div>
@@ -1112,10 +1318,32 @@ let media = [], marks = [], traces = [];
 let mkHourEl = null;   // v5.24.9 : pastille heure du marqueur actif
 let classicProbe = null; // v5.24.17 : sonde classique {t(s), lon, lat} - v5.24.17
 // v5.17 : live (position gpslogger du jour, poussee par live.py)
+// v5.25.16 : requete avec TIMEOUT (AbortController) ; le delai couvre
+// aussi la lecture du corps. kind = "json" | "text". Un timeout leve
+// une erreur nommee "TimeoutError" (message clair pour fail()).
+const NOCACHE = { cache: "no-cache" };   // revalidation ETag (304) : fraicheur sans retelechargement
+async function getT(url, kind, ms, opt) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms || 20000);
+  const nom = url.split("?")[0].split("/").pop();
+  try {
+    const r = await fetch(url, Object.assign({ signal: c.signal }, opt || {}));
+    if (!r.ok) throw new Error(nom + " : HTTP " + r.status);
+    return kind === "text" ? await r.text() : await r.json();
+  } catch (e) {
+    if (e && e.name === "AbortError") {
+      const te = new Error(nom + " : delai depasse (" + Math.round((ms || 20000) / 1000) + " s)");
+      te.name = "TimeoutError"; throw te;
+    }
+    throw e;
+  } finally { clearTimeout(t); }
+}
+let polling = false, bootProfil = null;   // v5.25.16 : garde pollLive ; profil.json du boot (reutilise par l'alti)
 let live = null, liveTrace = [], liveEl = null, liveSeen = false;   // v5.24 : liveSeen = 1er clic sur le bouton Direct
 // v5.17.1 : km par journee (profil.json "km", charge au boot)
 let kmData = null, srcData = null, barLastDate = null;   // v5.24 : src = fiabilite alti (garmin/gpslogger), barLastDate = tempo 8 s
 let sel = -1, userResized = false;   // userResized : l'utilisateur a glisse la poignee -> plus d'ajustement auto
+const ZOOM_DEFAUT = 15;   // v5.25.17 : zoom "rues" au lancement et a l'entree en direct (smartphone + laptop)
 const ZMIN = 3, ZMAX = 16;   // v5.16 : ZMAX 18->16, butee anti "page
                              // bleue" (au-dela de 16, tuiles vides/ocean)
 // ---------- contexte d'affichage : laptop OU smartphone ----------
@@ -1360,6 +1588,44 @@ function liveValid() {
   if (live.date !== new Date().toISOString().slice(0, 10)) return false;
   return (Date.now() / 1000 - live.t) < 1800;
 }
+// v5.25.13 : DERNIERE POSITION CONNUE (mode CLASSIQUE uniquement) -
+// pastille ronde GRISE (meme curseur que le live en pause :
+// .mklive.pause, sans pulsation) = dernier point du GPX le plus
+// recent du cumul (traces, date de journee la plus elevee). Affichee
+// TOUT LE TEMPS hors direct, y compris sur les journées sans
+// itinérance ; NE S'AFFICHE PAS en mode direct (le marqueur live
+// vert/gris y tient son role). Position recalculee a chaque render.
+let lastEl = null, lastPos = null;
+function renderLastPos() {
+  if (lastEl) { lastEl.remove(); lastEl = null; }
+  if (liveMode) return;                 // v5.25.13 : jamais en direct
+  if (!lastPos) {
+    // determination une seule fois : date max des traces chargees,
+    // puis dernier point reellement enregistre de cette journee
+    let dmax = null;
+    for (const t of traces) {
+      const d = (t.properties || {}).date;
+      if (d && (!dmax || d > dmax)) dmax = d;
+    }
+    if (!dmax) return;
+    let last = null;
+    for (const t of traces) {
+      if ((t.properties || {}).date !== dmax) continue;
+      const cs = t.geometry.coordinates || [];
+      if (cs.length) last = cs[cs.length - 1];
+    }
+    if (!last) return;
+    lastPos = { lon: last[0], lat: last[1], date: dmax };
+  }
+  lastEl = document.createElement("div");
+  lastEl.className = "mklive pause";
+  const pd = lastPos.date.split("-");
+  lastEl.title = "Dernière position connue — "
+    + pd[2] + "/" + pd[1] + "/" + pd[0];
+  lastEl.style.left = lon2x(lastPos.lon, zoom) + "px";
+  lastEl.style.top = lat2y(lastPos.lat, zoom) + "px";
+  world.appendChild(lastEl);
+}
 function renderLive() {
   if (liveEl) { liveEl.remove(); liveEl = null; }
   if (!liveValid()) return;
@@ -1379,8 +1645,10 @@ function renderLive() {
 // la liste de points : liveTrace = UNE feature 3D avec properties.times
 // (format live.py v1.1 conserve -> parseLivePts/alti/sonde inchanges).
 async function pollLive() {
+  if (polling) return;          // v5.25.16 : pas d'empilement si le Pi repond lentement
+  polling = true;
   try {
-    const pts = await (await fetch(LIVE_URL + "?v=" + Date.now())).json();
+    const pts = await getT(LIVE_URL + "?v=" + Date.now(), "json", 8000);
     if (!Array.isArray(pts) || !pts.length) throw new Error("aucun point");
     const d = pts[pts.length - 1];
     const changed = !live || d.ts !== live.t || pts.length !== (live.n || 0);
@@ -1409,10 +1677,14 @@ async function pollLive() {
   } catch (e) { /* v5.25 : 404 (peremption serveur 30 min, ID gal revoque,
       portail injoignable) - v5.24.2 conserve : REMETTRE A ZERO, le
       bouton Direct disparaît au poll suivant (<= 10 s). */
+    // v5.25.16 : un simple TIMEOUT n'est pas une peremption : on garde
+    // l'etat live tel quel et on retente au poll suivant.
+    if (e && e.name === "TimeoutError") return;
     if (live) {
       live = null; liveTrace = []; parseLivePts(); render();
     }
     updLiveBtn(); }
+  finally { polling = false; }
 }
 
 // ---------- v5.22 : MODE DIRECT (live <> classique) ----------
@@ -1458,6 +1730,9 @@ async function enterLive() {
   showCyclist();
   // v5.22.1 : la carte se CENTRE sur la position live (openProfil vient
   // de la centrer sur la photo active - ancienne journee, hors trajet)
+  // v5.25.17 : zoom "rues" aussi en direct (un zoom plus fort deja
+  // choisi par l'utilisateur est conserve).
+  zoom = Math.max(zoom, ZOOM_DEFAUT);
   clon = live.lon; clat = live.lat; render();
   renderLiveProbe();
   // v5.23 : "📡 Direct" dans le selecteur de dates + km live dans le
@@ -1484,6 +1759,9 @@ function exitLive() {
   closeProfil();
   prManual = new Set(); prTouched = false;   // retour au defaut a la prochaine ouverture
   openGal(sel);                        // restaurer la photo affichee (galerie classique)
+  // v5.25.14 : sortie Direct smartphone = vue classique 3F, pas 2F.
+  // openProfil reinitialise la geometrie et recompose carte + alti.
+  if (MOBILE && !wrapEl.classList.contains("single")) openProfil();
   render();
   updLiveBtn();
 }
@@ -1554,13 +1832,13 @@ function renderClassicProbe() {
 // de la version smartphone (pas de glisses : souris/clavier).
 function homeGuideLaptopHTML() {
   return '<div class="guide">'
-    + '<b class="gAccueil">Accueil :</b> <b class="gFreeze">1er clic pour figer, 2nd clic pour quitter la page</b><br>'
+    + '<b class="gAccueil" style="text-decoration:underline">Mode d&rsquo;emploi</b><br>'
     + '<b>Galerie</b> : s&eacute;lection des dates avec le bouton<br>'
     + '&nbsp;&nbsp;D&eacute;fil&eacute; manuel avec les fl&egrave;ches gauche/droite<br>'
     + '&nbsp;&nbsp;Lecture continue : clic = On/Off ; double clic = +1 s ;'
     + ' triple clic = &minus;1 s<br>'
     + '<b>Carte</b> : zoom avec les boutons +/&#8722; ou avec la molette de la souris<br>'
-    + '<b>Carte ou altim&eacute;trie</b> <button id="homePlayBtn" title="Lancer ou arreter la lecture du voyage">&#9654;</button><br>'
+    + '<b>Carte ou altim&eacute;trie</b> <button id="homePlayBtn" title="Lancer ou arreter la lecture du voyage">&#9654;</button><span id="homePlayKm">0,0 km</span><br>'
     + '&nbsp;&nbsp;Simple clic : suivi horaire<br>'
     + '&nbsp;&nbsp;Double clic : affiche la photo la plus proche'
     + '</div>';
@@ -1568,12 +1846,12 @@ function homeGuideLaptopHTML() {
 function homeGuideHTML() {
   return '<div class="guide">'
     // v5.24.34 : guide mis a jour (figer/quitter, lecture continue)
-    + '<b class="gAccueil">Accueil :</b> <b class="gFreeze">1 tap pour figer, 2 tap pour quitter la page</b><br>'
+    + '<b class="gAccueil" style="text-decoration:underline">Mode d&rsquo;emploi</b><br>'
     + '<b>Galerie</b> : gliss&eacute; droite/gauche pour d&eacute;filement'
     + ' manuel<br>'
     + '&nbsp;&nbsp;tap : On/Off de la lecture continue<br>'
     + '&nbsp;&nbsp;double tap : cadence +1 s ; triple tap : &minus;1 s<br>'
-    + '<b>Carte ou altim&eacute;trie</b> <button id="homePlayBtn" title="Lancer ou arreter la lecture du voyage">&#9654;</button><br>'
+    + '<b>Carte ou altim&eacute;trie</b> <button id="homePlayBtn" title="Lancer ou arreter la lecture du voyage">&#9654;</button><span id="homePlayKm">0,0 km</span><br>'
     + '&nbsp;&nbsp;Simple tap : suivi horaire parcours/alti<br>'
     + '&nbsp;&nbsp;Double tap : affiche la photo la plus proche<br>'
     + '<b>Altim&eacute;trie</b> :<br>'
@@ -1849,83 +2127,308 @@ function applySel() {
     world.appendChild(mkHourEl);
   }
 }
-
 // ---------- rendu ----------
 function render() {
-  // v5.16.4 : quand le panneau alti RECOUVRE le bas de la carte (3F,
-  // 1F carte+alti, ou overlay laptop), centrer dans la zone VISIBLE
-  // au-dessus du panneau - sinon le pointeur actif est centre dans le
-  // conteneur ENTIER et parait decale vers le bas ("comme en 2F").
-  // v5.24.27 : plus de declaration locale - profH est desormais la
-  // VARIABLE GLOBALE (partagee avec le zoom molette) ; profH = 0 ici
-  // reinitialise a chaque rendu.
+  // v5.16.4 : quand le panneau alti RECOUVRE le bas de la carte
+  // centrer dans la zone visible au-dessus du panneau.
   profH = 0;
-  // v5.16.5 : test DOM (pas la variable profilOn, declaree PLUS BAS
-  // dans le script : render() est appele AVANT sa declaration a
-  // l'initialisation -> ReferenceError TDZ qui tuait TOUTE la page :
-  // ni photos ni tuiles, seuls les boutons restaient)
+
   const panP = document.getElementById("profil");
+
   if (panP && panP.classList.contains("on")
       && !wrapEl.classList.contains("alti")
-      && !wrapEl.classList.contains("showprofil"))
+      && !wrapEl.classList.contains("showprofil")) {
     profH = panP.offsetHeight || 0;
+  }
+
   ox = lon2x(clon, zoom) - mapEl.clientWidth / 2;
   oy = lat2y(clat, zoom) - (mapEl.clientHeight - profH) / 2;
-  world.style.transform = "translate(" + (-ox) + "px," + (-oy) + "px)";
-  renderTiles(); renderTraces(); renderMarkers(); renderLive(); renderLiveProbe(); renderClassicProbe(); updateKmDay();
-  // v5.17 : trace LIVE du jour en pointilles gris, SOUS les cumuls
+
+  world.style.transform =
+    "translate(" + (-ox) + "px," + (-oy) + "px)";
+
+  renderTiles();
+  renderTraces();
+  renderMarkers();
+  renderLastPos();
+  renderLive();
+  renderLiveProbe();
+  renderClassicProbe();
+  updateKmDay();
+
+  // v5.26 : trace LIVE du jour
+  // Un segment centré sur chaque point GPSLogger.
+  // Premier tiers en dégradé, deux tiers en couleur pleine.
+  // Cercle vide sur chaque point GPSLogger.
+
   if (liveValid() && liveTrace.length) {
-    // v5.22.2 : id DEDIE + purge de l'ancien calque - chaque render()
-    // ajoutait un nouveau SVG sans retirer le precedent (id duplique,
-    // empilement a chaque poll 30 s : fuite + rendu de plus en plus
-    // lourd au fil d'une journee de live).
+
+    // Suppression de l'ancien calque LIVE
     const old = document.getElementById("tracelive");
     if (old) old.remove();
-    const sg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+
+    // Création du SVG
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const sg = document.createElementNS(SVG_NS, "svg");
+
     sg.id = "tracelive";
-    // v5.23 : coordonnees RELATIVES a la fenetre visible (precision
-    // SVG au fort zoom, voir renderTraces)
-    sg.style.left = ox + "px"; sg.style.top = oy + "px";
+
+    // Coordonnées relatives à la fenêtre visible
+    sg.style.left = ox + "px";
+    sg.style.top = oy + "px";
     sg.style.width = mapEl.clientWidth + "px";
     sg.style.height = mapEl.clientHeight + "px";
+
+    const BORDER_WIDTH = 12;
+    const TRACK_WIDTH = 8;
+    const MARKER_RADIUS = 3.2;
+
     for (const t of liveTrace) {
-      if ((t.geometry.coordinates || []).length < 2) continue;
-      const p = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-      p.setAttribute("points", t.geometry.coordinates
-        .map(c => (lon2x(c[0], zoom) - ox) + "," + (lat2y(c[1], zoom) - oy)).join(" "));
-      p.setAttribute("fill", "none");
-      // v5.24.6 : POINTILLE ALTERNE rouge-vide-vert-vide (retour 21/10 :
-      // le rouge integral etait peu lisible / trop agressif). Un seul
-      // polyline ne peut porter deux couleurs : on superpose 2 traces
-      // de MEME dasharray sur une periode 2(d+g) - le vert, decalle de
-      // d+g (stroke-dashoffset), tombe exactement dans les vides du
-      // rouge. (v5.23.1 : le rouge #e63946 remontait au v5.22.2.)
-      const dash = Math.max(6, Math.round(7 * Math.pow(2, zoom - 14)));
-      const gap = Math.round(dash * 0.85);
-      // v5.22.6 : TIRETS ECHELLES SUR LE ZOOM - dasharray en pixels
-      // ecran, les tirets se serraient au dezoom jusqu a fusionner
-      // en ligne continue. Espacement ~doublable par niveau de zoom.
-      p.setAttribute("stroke", "#e63946");
-      p.setAttribute("stroke-width", 5);
-      p.setAttribute("stroke-dasharray", dash + " " + (dash + 2 * gap));
-      p.setAttribute("stroke-opacity", 0.9);
-      p.setAttribute("stroke-linecap", "round");
-      sg.appendChild(p);
-      // 2e passe : VERT decalle d'un demi-periode -> tirets verts
-      const p2 = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-      p2.setAttribute("points", p.getAttribute("points"));
-      p2.setAttribute("fill", "none");
-      p2.setAttribute("stroke", "#2ecc71");
-      p2.setAttribute("stroke-width", 5);
-      p2.setAttribute("stroke-dasharray", dash + " " + (dash + 2 * gap));
-      p2.setAttribute("stroke-dashoffset", dash + gap);
-      p2.setAttribute("stroke-opacity", 0.9);
-      p2.setAttribute("stroke-linecap", "round");
-      sg.appendChild(p2);
-    }
+
+      const cs = t.geometry.coordinates || [];
+      if (cs.length < 2) continue;
+
+      const ts = (t.properties || {}).times || [];
+
+      // Coordonnées écran de chaque point GPS
+      const points = cs.map(c => ({
+        x: lon2x(c[0], zoom) - ox,
+        y: lat2y(c[1], zoom) - oy
+      }));
+
+      // Calcul de la couleur correspondant à chaque point
+      const colors = [];
+
+      for (let i = 0; i < cs.length; i++) {
+
+        // Le premier point reprend la vitesse du premier intervalle
+        const j = (i === 0) ? 1 : i;
+
+        const dk = havKm([cs[j - 1], cs[j]]);
+
+        const dt = (
+          ts[j] != null &&
+          ts[j - 1] != null &&
+          ts[j] > ts[j - 1]
+        ) ? ts[j] - ts[j - 1] : 60;
+
+        const v = (dk * 3600) / dt;
+
+        const col = v < 12 ? "#2f6db3"
+                  : v < 17 ? "#2ecc71"
+                  : v < 21 ? "#ffd60a"
+                  : v < 27 ? "#ff9500"
+                  : "#e63946";
+
+        colors.push(col);
+      }
+
+      // Fonctions géométriques
+      const midpoint = (a, b) => ({
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2
+      });
+
+      const distance = (a, b) =>
+        Math.hypot(b.x - a.x, b.y - a.y);
+
+      // Position sur un chemin à une distance donnée
+      const pointAt = (path, target) => {
+        let walked = 0;
+
+        for (let k = 1; k < path.length; k++) {
+          const a = path[k - 1];
+          const b = path[k];
+          const len = distance(a, b);
+
+          if (len > 0 && walked + len >= target) {
+            const f = (target - walked) / len;
+
+            return {
+              x: a.x + (b.x - a.x) * f,
+              y: a.y + (b.y - a.y) * f
+            };
+          }
+
+          walked += len;
+        }
+
+        return path[path.length - 1];
+      };
+
+      // Extraction d'une portion du chemin
+      const slicePath = (path, from, to) => {
+        const result = [pointAt(path, from)];
+        let walked = 0;
+
+        for (let k = 1; k < path.length; k++) {
+          const len = distance(path[k - 1], path[k]);
+          walked += len;
+
+          if (walked > from && walked < to) {
+            result.push(path[k]);
+          }
+        }
+
+        result.push(pointAt(path, to));
+        return result;
+      };
+
+      // Conversion en tracé SVG
+      const pathData = path =>
+        path.map((p, i) =>
+          (i === 0 ? "M " : "L ") + p.x + " " + p.y
+        ).join(" ");
+
+      // Construction des segments centrés sur les points GPS
+      const cells = [];
+
+      for (let i = 0; i < points.length; i++) {
+
+        const start = (i === 0)
+          ? points[i]
+          : midpoint(points[i - 1], points[i]);
+
+        const end = (i === points.length - 1)
+          ? points[i]
+          : midpoint(points[i], points[i + 1]);
+
+        const path = [start, points[i], end];
+
+        const total =
+          distance(start, points[i]) +
+          distance(points[i], end);
+
+        if (total <= 0) continue;
+
+        const third = total / 3;
+
+        cells.push({
+          index: i,
+          path: path,
+          firstPart: slicePath(path, 0, third),
+          restPart: slicePath(path, third, total),
+          color: colors[i],
+          previousColor: i > 0 ? colors[i - 1] : colors[i]
+        });
+      }
+
+      // Définitions des dégradés SVG
+      const defs = document.createElementNS(SVG_NS, "defs");
+      sg.appendChild(defs);
+
+      // 1. Dessin des contours noirs
+      for (const cell of cells) {
+
+        const border = document.createElementNS(SVG_NS, "path");
+
+        border.setAttribute("d", pathData(cell.path));
+        border.setAttribute("fill", "none");
+        border.setAttribute("stroke", "#000000");
+        border.setAttribute("stroke-width", BORDER_WIDTH);
+        border.setAttribute("stroke-opacity", 0.95);
+        border.setAttribute("stroke-linecap", "round");
+        border.setAttribute("stroke-linejoin", "round");
+
+        sg.appendChild(border);
+      }
+
+      // 2. Dessin des segments colorés
+      for (const cell of cells) {
+
+        const first = cell.firstPart;
+        const last = first[first.length - 1];
+
+        // Création du dégradé
+        const gradient = document.createElementNS(
+          SVG_NS,
+          "linearGradient"
+        );
+
+        const gradientId =
+          "tracelive-gradient-" +
+          cell.index + "-" + defs.childNodes.length;
+
+        gradient.setAttribute("id", gradientId);
+        gradient.setAttribute("gradientUnits", "userSpaceOnUse");
+        gradient.setAttribute("x1", first[0].x);
+        gradient.setAttribute("y1", first[0].y);
+        gradient.setAttribute("x2", last.x);
+        gradient.setAttribute("y2", last.y);
+
+        const stop1 = document.createElementNS(SVG_NS, "stop");
+        stop1.setAttribute("offset", "0%");
+        stop1.setAttribute("stop-color", cell.previousColor);
+
+        const stop2 = document.createElementNS(SVG_NS, "stop");
+        stop2.setAttribute("offset", "100%");
+        stop2.setAttribute("stop-color", cell.color);
+
+        gradient.appendChild(stop1);
+        gradient.appendChild(stop2);
+        defs.appendChild(gradient);
+
+        // Premier tiers : dégradé
+        const gradientPath = document.createElementNS(
+          SVG_NS,
+          "path"
+        );
+
+        gradientPath.setAttribute("d", pathData(first));
+        gradientPath.setAttribute("fill", "none");
+        gradientPath.setAttribute(
+          "stroke",
+          "url(#" + gradientId + ")"
+        );
+        gradientPath.setAttribute("stroke-width", TRACK_WIDTH);
+        gradientPath.setAttribute("stroke-linecap", "round");
+        gradientPath.setAttribute("stroke-linejoin", "round");
+
+        sg.appendChild(gradientPath);
+
+        // Deux derniers tiers : couleur uniforme
+        const solidPath = document.createElementNS(
+          SVG_NS,
+          "path"
+        );
+
+        solidPath.setAttribute("d", pathData(cell.restPart));
+        solidPath.setAttribute("fill", "none");
+        solidPath.setAttribute("stroke", cell.color);
+        solidPath.setAttribute("stroke-width", TRACK_WIDTH);
+        solidPath.setAttribute("stroke-linecap", "round");
+        solidPath.setAttribute("stroke-linejoin", "round");
+
+        sg.appendChild(solidPath);
+      }
+
+      // 3. Cercles vides sur tous les points GPSLogger
+      for (const p of points) {
+
+        const circle = document.createElementNS(
+          SVG_NS,
+          "circle"
+        );
+
+        circle.setAttribute("cx", p.x);
+        circle.setAttribute("cy", p.y);
+        circle.setAttribute("r", MARKER_RADIUS);
+        circle.setAttribute("fill", "none");
+        circle.setAttribute("stroke", "#ffffff");
+        circle.setAttribute("stroke-width", "1.5");
+
+        sg.appendChild(circle);
+      }
+
+    } // Fin de la boucle liveTrace
+
+    // Ajout du SVG contenant la trace à la carte
     world.appendChild(sg);
-  }
-}
+
+  } // Fin du if liveValid()
+
+} // Fin de la fonction render()
+
 // v5.16 : recentrer la carte sur le MARQUEUR de la photo affichee
 // (appele a l'entree en mode "3 fenetres" et a chaque photo en 3F)
 function centerActive() {
@@ -1934,6 +2437,29 @@ function centerActive() {
   clon = m.lon; clat = m.lat;
   render();
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // ---------- interactions carte ----------
 let drag = null;
@@ -2231,9 +2757,10 @@ function parseCSVLine(line) {
 }
 async function loadComments() {
   try {
-    const r = await fetch(BASE + "/photos.csv?v=" + Date.now());
-    if (!r.ok) return;
-    const lines = (await r.text()).split(/\r?\n/).filter(Boolean);
+    // v5.25.16 : timeout 20 s + revalidation ETag (au lieu de ?v=Date.now())
+    const lines = (await getT(BASE + "/photos.csv", "text", 20000, NOCACHE))
+                    .split(/\r?\n/).filter(Boolean);
+    if (!lines.length) return;
     const head = parseCSVLine(lines[0]);
     const iDate = head.indexOf("date"), iNom = head.indexOf("nom"),
           iUrl = head.indexOf("url"), iCmt = head.indexOf("commentaire");
@@ -2599,8 +3126,12 @@ async function openProfil() {
     // laptop : overlay simple, aucune classe supplementaire
   }
   if (!profilData) {
-    try { profilData = await (await fetch(BASE + "/profil.json?v=" + Date.now())).json(); }
-    catch (e) { profilData = { dates: {} }; }
+    // v5.25.16 : on REUTILISE la requete profil.json du boot (un seul
+    // telechargement) ; si elle a echoue, nouvel essai ici.
+    let pj = null;
+    if (bootProfil) { pj = await bootProfil; bootProfil = null; }
+    if (!pj) { try { pj = await getT(BASE + "/profil.json", "json", 30000, NOCACHE); } catch (e) {} }
+    profilData = pj || { dates: {} };
     const chips = document.getElementById("prChips");
     chips.innerHTML = "";
     for (const d of Object.keys(profilData.dates).sort()) {
@@ -2848,7 +3379,7 @@ function drawProfil(full) {
   // (v5.16.11 utilisait wrapEl.className ENTIER : la classe transitoire
   // "baron" du flash de barre changeait a CHAQUE photo -> cache jamais
   // atteint -> re-mesure en pleine transition = scintillement persistant).
-  const modeKey = ["single","showmap","showprofil","alti","p3"]
+  const modeKey = ["single","showmap","showprofil","alti","p3","direct"]
     .filter(c => wrapEl.classList.contains(c)).join(",") + "|"
     + window.innerWidth;
   let H, W;
@@ -2943,6 +3474,7 @@ function drawProfilContent(svg, W, H) {
   for (const b of blocks) for (const p of b.pts) {
     if (p[1] < emin) emin = p[1]; if (p[1] > emax) emax = p[1];
   }
+  const fsAlt = MOBILE ? 11 : 13.2;      // v5.25.15 : taille des cotes d'altitude
   const mg = Math.max(10, (emax - emin) * 0.15);
   emin -= mg; emax += mg;
   const X = t => {
@@ -2960,8 +3492,12 @@ function drawProfilContent(svg, W, H) {
     ln.setAttribute("y1", Y(e)); ln.setAttribute("y2", Y(e));
     ln.setAttribute("stroke", "#26304a"); svg.appendChild(ln);
     const tx = document.createElementNS(NSVG, "text");
-    tx.setAttribute("x", 2); tx.setAttribute("y", Y(e) + 4);
-    tx.setAttribute("fill", "#8a94b0"); tx.setAttribute("font-size", "11");
+    // v5.25.15 : laptop -> cotes +20 % (13,2 px) alignees a droite
+    // (fin de texte a x = 40, le graphe commence a x = 42) ; smartphone
+    // inchange (11 px, alignees a gauche).
+    tx.setAttribute("x", MOBILE ? 2 : 40); tx.setAttribute("y", Y(e) + (MOBILE ? 4 : 5));
+    if (!MOBILE) tx.setAttribute("text-anchor", "end");
+    tx.setAttribute("fill", "#8a94b0"); tx.setAttribute("font-size", fsAlt);
     tx.textContent = Math.round(e) + "m"; svg.appendChild(tx);
   }
   for (let bi = 0; bi < blocks.length; bi++) {   // une courbe par journee
@@ -3060,6 +3596,11 @@ function drawProfilContent(svg, W, H) {
   //    selon où vit la courbe) : 1 journée -> 30 min ; 2 -> 1 h.
   // Police 9 px discrete, micro-tirets, anti-collision 36 px.
   const nbJ = blocks.length;
+  // v5.25.14 : smartphone et MOINS DE 7 journees -> date jj/mm a 11 px
+  // (= taille des cotes d'altitude de l'axe Y) ; sinon 9 px d'origine.
+  // v5.25.15 : laptop -> dates ET heures a la taille des cotes d'altitude.
+  const fsDate = MOBILE ? (nbJ < 7 ? 11 : 9) : fsAlt;
+  const fsHeure = MOBILE ? 9 : fsAlt;
   const stepH = MOBILE
     ? (nbJ === 1 ? 1 : nbJ === 2 ? 2 : 0)
     : (nbJ === 1 ? 0.5 : nbJ === 2 ? 1 : 0);
@@ -3067,23 +3608,29 @@ function drawProfilContent(svg, W, H) {
   const emid = (emin + emax) / 2;
   for (const b of blocks) for (const p of b.pts) (p[1] >= emid ? topN++ : botN++);
   // v5.21 : mobile TOUJOURS en bas ; laptop garde le placement dynamique
-  const tY = MOBILE ? H - 6 : (topN > botN ? H - 6 : 18);
+  // v5.25.15 : laptop aussi TOUJOURS en bas (axe des abscisses) ; baseline
+  // H-4 (police 13,2 px : chiffres de H-13,5 a H-4, sous la grille H-16).
+  const tY = MOBILE ? H - 6 : H - 4;
   let lastX = -99;
   for (let bi = 0; bi < blocks.length; bi++) {
     const b = blocks[bi];
-    const mkTick = (t, label) => {
+    const mkTick = (t, label, fs) => {
+      fs = fs || 9;                        // v5.25.14 : taille parametrable
       const x = X(t);
-      if (x == null || x < 44 || x > W - 34 || x - lastX < 36) return;
+      if (x == null || x < (fs > 11 ? 58 : 44) || x > W - 34
+          || x - lastX < (fs > 11 ? 46 : fs > 9 ? 38 : 36)) return;
       lastX = x;
       const tx = document.createElementNS(NSVG, "text");
       tx.setAttribute("x", x); tx.setAttribute("y", tY);
-      tx.setAttribute("fill", "#8a94b0"); tx.setAttribute("font-size", "9");
+      tx.setAttribute("fill", "#8a94b0"); tx.setAttribute("font-size", fs);
       tx.setAttribute("text-anchor", "middle");
       tx.textContent = label; svg.appendChild(tx);
       const tk = document.createElementNS(NSVG, "line");   // micro-repere
       tk.setAttribute("x1", x); tk.setAttribute("x2", x);
-      tk.setAttribute("y1", tY === 18 ? tY + 2 : tY - 10);
-      tk.setAttribute("y2", tY === 18 ? tY + 6 : tY - 6);
+      // v5.25.14 : micro-repere decale de (fs - 9) px pour rester
+      // au-dessus des chiffres quand la police est agrandie.
+      tk.setAttribute("y1", tY === 18 ? tY + 2 : tY - 10 - (fs - 9));
+      tk.setAttribute("y2", tY === 18 ? tY + 6 : tY - 6 - (fs - 9));
       tk.setAttribute("stroke", "#39445c"); svg.appendChild(tk);
     };
     if (stepH > 0) {                       // reperes horaires dans la journee
@@ -3095,7 +3642,7 @@ function drawProfilContent(svg, W, H) {
         const dt = new Date(t);            // v5.21 : "8 h" ou "8 h 30"
         mkTick(t, dt.getMinutes()
                  ? dt.getHours() + " h " + dt.getMinutes()
-                 : dt.getHours() + " h");
+                 : dt.getHours() + " h", fsHeure);
       }
       // v5.24.21 : smartphone, 1-2 journees -> DATE jj/mm au
       // BAS-CENTRE de la journee, juste AU-DESSUS de l'echelle des
@@ -3103,9 +3650,9 @@ function drawProfilContent(svg, W, H) {
       if (MOBILE) {
         const dc = document.createElementNS(NSVG, "text");
         dc.setAttribute("x", X(b.t0 + (b.t1 - b.t0) / 2));
-        dc.setAttribute("y", tY - 12);      // au-dessus des heures
+        dc.setAttribute("y", tY - (fsDate > 9 ? 14 : 12)); // au-dessus des heures
         dc.setAttribute("fill", "#8a94b0");
-        dc.setAttribute("font-size", "9");
+        dc.setAttribute("font-size", fsDate);   // v5.25.14 : 11 px si < 7 j
         dc.setAttribute("text-anchor", "middle");
         dc.textContent = new Date(b.t0).toLocaleDateString("fr-FR",
           { day: "2-digit", month: "2-digit" });
@@ -3114,7 +3661,7 @@ function drawProfilContent(svg, W, H) {
     } else {                               // dates seules (3+ journees)
       mkTick(b.t0 + (b.t1 - b.t0) / 2,
              new Date(b.t0).toLocaleDateString("fr-FR",
-               { day: "2-digit", month: "2-digit" }));
+               { day: "2-digit", month: "2-digit" }), fsDate);
     }
   }
   // v5.22 : MODE DIRECT - curseur "heure active" (orange, gros) a la
@@ -3558,13 +4105,13 @@ document.addEventListener("keydown", e => {
 });
 
 // ---------- chargement des cumulatifs ----------
-async function fetchJ(name) {
-  // parametre anti-cache : chaque ouverture de page retelecharge les
-  // cumulatifs a jour (sinon le navigateur sert la version en cache,
-  // ex. apres une purge les anciennes dates restent affichees)
-  const r = await fetch(BASE + "/" + name + "?v=" + Date.now());
-  if (!r.ok) throw new Error(name + " : HTTP " + r.status);
-  return r.json();
+async function fetchJ(name, ms) {
+  // v5.25.16 : cache:"no-cache" = le navigateur REVALIDE a chaque
+  // ouverture (ETag/If-None-Match -> 304 si inchange, nouvelle version
+  // sinon : apres une purge les anciennes dates ne restent pas
+  // affichees) sans retelecharger les gros fichiers inchanges
+  // (remplace le ?v=Date.now() qui forcait un telechargement complet).
+  return getT(BASE + "/" + name, "json", ms || 20000, NOCACHE);
 }
 function fail(msg) { errEl.textContent = "Erreur de chargement : " + msg; errEl.style.display = "block"; }
 async function load() {
@@ -3573,12 +4120,16 @@ async function load() {
     // v5.25.5 : BOOT RAPIDE - photos, videos, traces, profil et
     // commentaires lances EN PARALLELE des le debut du chargement
     // (avant : 5 allers-retours sequentiels retardaient l accueil).
-    const tracePr = fetchJ("trace.geojson").catch(() => ({ features: [] }));
-    const profilPr = fetch(BASE + "/profil.json?v=" + Date.now())
-                     .then(r => r.json()).catch(() => null);
-    const comPr = loadComments().catch(() => {});
-    const phJ = await fetchJ("photos.geojson");
-    const vJ = await fetchJ("videos.geojson").catch(() => null);
+    // v5.25.16 : seuls photos + videos conditionnent la 1re photo ; le
+    // reste (traces, profil, commentaires) arrive en tache de fond.
+    const phPr = fetchJ("photos.geojson");
+    const vPr = fetchJ("videos.geojson").catch(() => null);
+    const tracePr = fetchJ("trace.geojson", 40000).catch(e => {
+      console.warn("trace.geojson : " + (e && e.message)); return { features: [] }; });
+    bootProfil = getT(BASE + "/profil.json", "json", 30000, NOCACHE).catch(() => null);
+    const profilPr = bootProfil;
+    loadComments().catch(() => {});   // se met a jour tout seul a son arrivee
+    const [phJ, vJ] = await Promise.all([phPr, vPr]);
     for (const [j, type] of [[phJ, "photo"], [vJ, "video"]]) {
       if (!j) continue;
       for (const ft of (j.features || [])) {
@@ -3597,7 +4148,38 @@ async function load() {
     }
     media.sort((a, b) => (a.date + "|" + a.name).localeCompare(b.date + "|" + b.name));
     media.forEach((m, i) => m.i = i);
-    traces = (await tracePr).features || [];   // v5.25.5 : fetch parallele lance plus haut
+    // commentaires deja arrives (CSV plus rapide que les geojson) : appliques ici
+    for (const m of media) {
+      const c = cmtByUrl[m.date + "/" + m.name];
+      if (c) m.commentaire = c;
+    }
+    if (media.length) {
+      let n = 90, s = -90, w = 180, e = -180;
+      for (const m of media) { n = Math.max(n, m.lat); s = Math.min(s, m.lat); w = Math.min(w, m.lon); e = Math.max(e, m.lon); }
+      clat = (n + s) / 2; clon = (w + e) / 2;
+      for (zoom = ZMAX; zoom > ZMIN; zoom--) {
+        const dx = Math.abs(lon2x(e, zoom) - lon2x(w, zoom));
+        const dy = Math.abs(lat2y(s, zoom) - lat2y(n, zoom));
+        if (dx < mapEl.clientWidth * 0.85 && dy < mapEl.clientHeight * 0.85) break;
+      }
+      // zoom intermediaire : +7 niveaux au-dessus du cadrage global
+      // (reglage empirique valide par l'utilisateur)
+      // v5.25.17 : mais jamais moins que ZOOM_DEFAUT (rues visibles)
+      zoom = Math.min(ZMAX, Math.max(zoom + 7, ZOOM_DEFAUT));
+    }
+    // v5.25.16 : 1re PHOTO IMMEDIATE sur la journee la plus RECENTE.
+    // openGal() recentre la carte et fait le rendu : pas de render()
+    // intermediaire (qui chargeait des tuiles du mauvais cadrage).
+    buildDateMenu();
+    if (media.length) {
+      const lastDate = [...new Set(media.map(m => m.date))].sort().pop();
+      openGal(media.findIndex(m => m.date === lastDate));
+    } else render();
+    pollLive();   // v5.25.16 : apres le cadrage (evite un render() au mauvais endroit)
+    // traces + profil : arrivent en tache de fond ; l'interface qui en
+    // depend (trace, km, alti) attend ici, la photo est deja visible.
+    const trJ = await tracePr, pj = await profilPr;
+    traces = trJ.features || [];
     // v5.24.17 : TIMES embarques par trace.geojson (build_daily v5.2.45)
     // - necessaires a la sonde croisee classique (carte <-> profil).
     for (const t of traces)
@@ -3614,31 +4196,9 @@ async function load() {
     // v5.17.1 : profil.json au BOOT pour le badge km (variable kmData
     // dediee : le panneau alti garde son chargement differe profilData
     // et la construction de ses puces de dates).
-    const pj = await profilPr;   // v5.25.5 : fetch parallele lance plus haut
     kmData = (pj && pj.km) || null;
     srcData = (pj && pj.src) || null;   // v5.24 : src = part garmin (0..1) par date
-    if (media.length) {
-      let n = 90, s = -90, w = 180, e = -180;
-      for (const m of media) { n = Math.max(n, m.lat); s = Math.min(s, m.lat); w = Math.min(w, m.lon); e = Math.max(e, m.lon); }
-      clat = (n + s) / 2; clon = (w + e) / 2;
-      for (zoom = ZMAX; zoom > ZMIN; zoom--) {
-        const dx = Math.abs(lon2x(e, zoom) - lon2x(w, zoom));
-        const dy = Math.abs(lat2y(s, zoom) - lat2y(n, zoom));
-        if (dx < mapEl.clientWidth * 0.85 && dy < mapEl.clientHeight * 0.85) break;
-      }
-      // zoom intermediaire : +7 niveaux au-dessus du cadrage global
-      // (reglage empirique valide par l'utilisateur)
-      zoom = Math.min(ZMAX, zoom + 7);
-    }
-    render();
-    // commentaires : la page lit photos.csv en direct (source de verite),
-    // puis ouvre la galerie sur la journee la plus RECENTE
-    await comPr;   // v5.25.5 : lance en parallele des le debut du boot
-    buildDateMenu();
-    if (media.length) {
-      const lastDate = [...new Set(media.map(m => m.date))].sort().pop();
-      openGal(media.findIndex(m => m.date === lastDate));
-    }
+    render();   // trace + badge km maintenant disponibles
     // v5.24.44 : MODE ADMIN - PAS de page d'accueil, PAS d'alti :
     // ouverture directe en 2F galerie+carte (l'espace alti est rendu
     // a la zone d'actions sur les photos).
@@ -3648,50 +4208,23 @@ async function load() {
     // v5.16 : a l'ouverture sur SMARTPHONE (2F), demarrer directement
     // en mode "3 FENETRES" (photo+carte+alti = bouton ⛰ de la carte actif)
     else if (MOBILE && !wrapEl.classList.contains("single")) {
-      await openProfil();
-      // v5.24.32/38 : PAGE D'ACCUEIL - carte DEZOOMEE sur toutes les
-      // journees + guide des gestes ; v5.24.38 : ALTI en vue TOUTES
-      // JOURNEES CONNUES (au lieu des puces seules) - panorama du
-      // voyage, comme le laptop v5.24.37. 1er tap fige, 2 tap quitte,
-      // 12 s sinon -> restoreNominal() (photo recente + centrage +
-      // graph de sa date, selections purgees).
-      showHomePage(false);
-      // v5.25.4 : FIX TRACES - cocher TOUTES les dates AVANT
-      // fitAllDays() : le 1er rendu partait avec prDates VIDE =
-      // fenetre VIDE dans traceWindow (= tout masquer) et les
-      // tracés GPX n'apparaissaient qu'apres le 1er toucher de
-      // la carte (le 2e rendu, lui, voyait les dates cochees).
-      const allDatesM = profilData ? Object.keys(profilData.dates) : [];
-      if (allDatesM.length) {
-        prManual = new Set(allDatesM);
-        prTouched = true;
-        syncPrDates();
-      }
-      fitAllDays();
-      if (allDatesM.length) drawProfil();
-    } else {
-      // v5.24.36/37 (retour 21/10) : LAPTOP - alti ACTIVEE par defaut
-      // + PAGE D'ACCUEIL 'version laptop' dans la galerie (1er clic
-      // fige, 2nd clic quitte, 12 s sinon). PENDANT l'accueil :
-      // carte DEZOOMEE sur TOUTES les journees + alti en vue
-      // TOUTES DATES (panorama du voyage) ; au depart -> retour au
-      // mode classique (photo recente, centrage, graph nominal).
+      // v5.25.10 : PLUS D'ACCUEIL AUTOMATIQUE - ouverture DIRECTE sur
+      // la galerie (photo la plus recente, 3F, alti de la journee).
+      // L'accueil (panorama + guide + player) est desormais ON-DEMAND
+      // via le bouton clignotant #btHome (12 s, cf. showBtHome()).
       await openProfil();
       centerActive();
-      showHomePage(true);
-      // v5.25.4 : FIX TRACES - cocher TOUTES les dates AVANT
-      // fitAllDays() (cf. branche smartphone ci-dessus : sans
-      // cela, fenetre VIDE dans traceWindow -> aucun trace GPX
-      // avant le 1er toucher de la carte).
-      const allDates = profilData ? Object.keys(profilData.dates) : [];
-      if (allDates.length) {
-        prManual = new Set(allDates);
-        prTouched = true;
-        syncPrDates();
-      }
-      fitAllDays();
-      if (allDates.length) drawProfil();
+    } else {
+      // v5.25.10 : LAPTOP - plus d'accueil automatique non plus ;
+      // ouverture directe (photo recente + alti). Accueil on-demand
+      // via #btHome (comportement de la page INCHANGE quand elle est
+      // ouverte : 12 s, 1er tap/clic fige, 2e quitte, player km).
+      await openProfil();
+      centerActive();
     }
+    // v5.25.10 : montrer le bouton ACCUEIL clignotant 10 s (sauf mode
+    // admin : pas d'accueil en admin, v5.24.44)
+    if (!ADM) showBtHome();
   } catch (e) { fail(e.message); }
 }
 window.addEventListener("resize", render);
@@ -3700,6 +4233,50 @@ window.addEventListener("resize", render);
 // alti : puces de dates seules (chipsFlash 10 s) ; 1 tap ou 10 s ->
 // retour au nominal (photo la plus recente + centrage + graph).
 let homeSaved = null, homeTimer = null, homeFrozen = false;
+// v5.25.10 : ACCUEIL ON-DEMAND - la sequence d'ouverture de l'accueil
+// (ex-boot) : showHomePage d'abord (il memorise la vue courante dans
+// homeSaved), puis toutes les dates cochees + panorama fitAllDays +
+// graph. Le contenu et les gestes de la page sont INCHANGES.
+function ouvreAccueil(laptop) {
+  if (document.getElementById("homeP")) return;
+  showHomePage(laptop);
+  const allDates = profilData ? Object.keys(profilData.dates) : [];
+  if (allDates.length) {
+    prManual = new Set(allDates);
+    prTouched = true;
+    syncPrDates();
+  }
+  fitAllDays();
+  if (allDates.length) drawProfil();
+}
+// v5.25.10 : bouton ACCUEIL tres visible et CLIGNOTANT pendant les 10
+// premieres secondes (rev 3 : 15 -> 10 s, bouton en bas a droite de la
+// carte), puis invisible. Un appui ouvre l'accueil (et arrete le
+// clignotement immediatement).
+function showBtHome() {
+  const bh = document.getElementById("btHome");
+  if (!bh) return;
+  // rev 2 : se placer au bas-droit de la carte VISIBLE - si le panneau
+  // alti est ouvert, remonter le bouton AU-DESSUS de lui (sinon il est
+  // recouvert : retour 15/11, bouton invisible en 3F). Carte masquee
+  // (alti plein ecran) = bouton non montre.
+  const mp = document.getElementById("map");
+  const pr = document.getElementById("profil");
+  if (!mp || mp.offsetHeight === 0) return;
+  let bot = 14;
+  if (pr && pr.offsetHeight > 0
+      && getComputedStyle(pr).display !== "none")
+    bot = pr.offsetHeight + 14;
+  bh.style.bottom = bot + "px";
+  bh.style.display = "block";
+  const t = setTimeout(() => { bh.style.display = "none"; }, 10000);
+  bh.onclick = (e) => {
+    e.stopPropagation();
+    clearTimeout(t);
+    bh.style.display = "none";
+    ouvreAccueil(MOBILE ? false : true);
+  };
+}
 function fitAllDays() {
   // bbox de TOUTES les traces -> zoom qui contient tout
   let lo0 = 180, lo1 = -180, la0 = 90, la1 = -90;
@@ -3753,6 +4330,9 @@ function dismissHome() {
   homeFrozen = false;             // v5.24.34 : reinitialiser le gel
   homePlayStop(); classicProbe = null; renderClassicProbe();   // v5.25.3 : couper le player + retirer le curseur
   homePlayDist = 0; homePlayIdx = 0;   // v5.25.7 : quitter l accueil = remise a zero (nouvelle session)
+  // v5.25.9 : remettre aussi l afficheur kilometrage a zero
+  const kmEl = document.getElementById("homePlayKm");
+  if (kmEl) kmEl.textContent = "0,0 km";
   restoreNominal();
 }
 // v5.25.3 : FILM D'ACCUEIL MANUEL (demande 03/11) - les fonctions
@@ -3812,6 +4392,13 @@ function homePlayToggle() {
     if (homePlayDist >= tot) { homePlayDist = 0; homePlayIdx = 0; }
     while (homePlayIdx < homePlayCum.length - 1
            && homePlayCum[homePlayIdx] < homePlayDist) homePlayIdx++;
+    // v5.25.9 : afficheur kilometrage (a droite du bouton play) -
+    // suit homePlayDist a chaque tick ; au bouclage (reprise au
+    // debut) il repart de zero avec homePlayDist ; en pause il
+    // garde la derniere valeur atteinte (plus de tick).
+    const kmEl = document.getElementById("homePlayKm");
+    if (kmEl) kmEl.textContent =
+      (homePlayDist / 1000).toFixed(1).replace(".", ",") + " km";
     const p = homePlayPts[homePlayIdx];
     classicProbe = { t: p.t, lon: p.lon, lat: p.lat };
     renderClassicProbe();
@@ -3847,18 +4434,28 @@ function showHomePage(laptop) {
   homeSaved = { zoom: zoom, lon: clon, lat: clat };
   const d = document.createElement("div");
   d.id = "homeP";
-  // v5.24.36 : guide distinct LAPTOP / smartphone
-  d.innerHTML = homeCyclistSVG()
+  // v5.25.10 (rev 3) : bouton QUITTER en haut a droite de la page -
+  // stopPropagation (sinon le clic figerait la page), puis dismissHome.
+  d.innerHTML = '<button id="homeQuit" type="button" '
+    + 'title="Quitter la page d accueil">&#10006; Quitter</button>'
+    + homeCyclistSVG()
     + (laptop ? homeGuideLaptopHTML() : homeGuideHTML());
-  // v5.24.34 (retour 21/10) : 1 tap FIGE (arret du compte a rebours),
-  // 2 tap QUITTE ; expiration 12 s.
+  // v5.24.34 : 1 tap FIGE (cadre jaune), 2 tap QUITTE.
+  // v5.25.10 rev 3 : PLUS DE DISPARITION AUTOMATIQUE - le timer de
+  // 12 s est supprime ; la page reste affichee jusqu au 2e tap ou au
+  // bouton Quitter. Le cadre jaune (frozen) est CONSERVE.
   d.onclick = () => {
     if (!homeFrozen) {
-      homeFrozen = true; clearTimeout(homeTimer);
+      homeFrozen = true;
       d.classList.add("frozen");
     } else dismissHome();
   };
   document.getElementById("side").appendChild(d);
+  const hq = d.querySelector("#homeQuit");
+  if (hq) hq.addEventListener("click", e => {
+    e.stopPropagation();
+    dismissHome();
+  });
   // v5.25.3 : bouton PLAY (lecture manuelle du voyage) - stopPropagation
   // sinon le tap figerait l'accueil au lieu de jouer. Puces de dates
   // limitees a 3 s puis altimetrie globale.
@@ -3868,10 +4465,11 @@ function showHomePage(laptop) {
     homePlayToggle();
   });
   chipsFlash(3000);
-  homeTimer = setTimeout(dismissHome, 12000);
+  // v5.25.10 rev 3 : plus de setTimeout(dismissHome) - la page reste
+  // jusqu'au 2e tap ou au bouton Quitter.
 }
 // v5.17 : polling du live toutes les 30 s (cache-busting comme photos.csv)
-pollLive();
+// v5.25.16 : le 1er pollLive() est lance par load() apres le cadrage initial
 setInterval(pollLive, 10000);   // v5.25 : 30 s -> 10 s (intervalle GPSLogger)
 load();
 </script>
